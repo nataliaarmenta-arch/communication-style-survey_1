@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Communication Style Survey (Director / Expresser / Thinker / Harmonizer)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; max-width: 900px; }
+    h1 { margin-bottom: 8px; }
+    .muted { color: #555; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 14px 0; }
+    .q-title { font-weight: 650; margin-bottom: 10px; }
+    .choices label { display: block; padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 10px; margin: 8px 0; cursor: pointer; }
+    .choices input { margin-right: 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; cursor: pointer; }
+    button.primary { border: none; }
+    .error { color: #b00020; font-weight: 600; display: none; margin-top: 10px; }
+    .result { display: none; }
+    .pill { display: inline-block; padding: 6px 10px; border-radius: 999px; border: 1px solid #ddd; margin-right: 8px; margin-top: 6px; }
+    .barwrap { height: 10px; border-radius: 999px; background: #f0f0f0; overflow: hidden; }
+    .bar { height: 10px; width: 0%; }
+    .small { font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Communication Style Survey</h1>
+  <p class="muted">
+    Choose the option that sounds most like you <b>most of the time</b>.
+    Your results show a primary style and a secondary style.
+  </p>
+
+  <div id="quiz"></div>
+
+  <div class="row">
+    <button class="primary" id="btnScore">Get my results</button>
+    <button id="btnReset" type="button">Reset</button>
+  </div>
+
+  <div class="error" id="error">Please answer every question before scoring.</div>
+
+  <div class="card result" id="result">
+    <h2 style="margin-top:0;">Your results</h2>
+    <div id="topline" class="small"></div>
+
+    <div style="margin-top:12px;" class="grid" id="bars"></div>
+
+    <div class="card" style="border-color:#eee; background:#fafafa;">
+      <div id="interpretation"></div>
+      <hr style="border:none;border-top:1px solid #eee;margin:14px 0;">
+      <div class="muted small">
+        Note: This is a lightweight classroom-friendly assessment inspired by common descriptions of the
+        four styles (Director, Expresser, Thinker, Harmonizer). For official Straight Talk® tools, use the
+        provider’s survey.
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Style keys
+  const STYLES = ["Director", "Expresser", "Thinker", "Harmonizer"];
+
+  // Original questions + 4 answer choices mapped 1:1 to the styles.
+  // Scoring: each selected choice gives +2 to its mapped style and +1 to a "neighbor" style
+  // to allow blended profiles (people often favor two styles).
+  const QUESTIONS = [
+    {
+      prompt: "When the group is stuck, I usually…",
+      choices: [
+        { text: "Push for a decision and next steps.", style: "Director" },
+        { text: "Throw out new ideas to get energy back.", style: "Expresser" },
+        { text: "Ask for more information before deciding.", style: "Thinker" },
+        { text: "Check how everyone is feeling and bring people together.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "In a time crunch, what matters most to you?",
+      choices: [
+        { text: "Speed and progress toward the goal.", style: "Director" },
+        { text: "Keeping the vibe positive and creative.", style: "Expresser" },
+        { text: "Doing it correctly and not missing details.", style: "Thinker" },
+        { text: "Making sure no one gets left out or shut down.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "If someone disagrees with me, I’m most likely to…",
+      choices: [
+        { text: "State my point clearly and move to a decision.", style: "Director" },
+        { text: "Talk it out quickly and persuade with enthusiasm.", style: "Expresser" },
+        { text: "Ask questions and compare evidence.", style: "Thinker" },
+        { text: "Look for common ground and reduce tension.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "When I explain something, I usually…",
+      choices: [
+        { text: "Keep it short and direct.", style: "Director" },
+        { text: "Tell stories or use examples to make it fun.", style: "Expresser" },
+        { text: "Give organized details and step-by-step logic.", style: "Thinker" },
+        { text: "Explain it in a way that feels kind and supportive.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "When I join a new group, I tend to…",
+      choices: [
+        { text: "Figure out the goal and how we’ll get results.", style: "Director" },
+        { text: "Meet people fast and build excitement.", style: "Expresser" },
+        { text: "Observe first to understand the expectations.", style: "Thinker" },
+        { text: "Look for who might need a friend and build trust.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "In a game or competition, I’m happiest when…",
+      choices: [
+        { text: "We’re playing to win and staying focused.", style: "Director" },
+        { text: "Everyone’s engaged and the energy is high.", style: "Expresser" },
+        { text: "The rules are clear and people play fairly.", style: "Thinker" },
+        { text: "The team supports each other no matter what.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "If plans change last minute, I usually…",
+      choices: [
+        { text: "Adapt quickly and pick a new direction.", style: "Director" },
+        { text: "Get excited and improvise.", style: "Expresser" },
+        { text: "Feel uneasy and want to re-check the plan.", style: "Thinker" },
+        { text: "Worry about how the change affects people.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "My friends might describe me as…",
+      choices: [
+        { text: "Decisive, bold, and goal-focused.", style: "Director" },
+        { text: "Fun, expressive, and idea-filled.", style: "Expresser" },
+        { text: "Thoughtful, precise, and organized.", style: "Thinker" },
+        { text: "Caring, loyal, and a team-builder.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "When the group is making a list or plan, I usually…",
+      choices: [
+        { text: "Prioritize what matters most and cut extras.", style: "Director" },
+        { text: "Add possibilities and keep it open-ended.", style: "Expresser" },
+        { text: "Make it clear, detailed, and structured.", style: "Thinker" },
+        { text: "Make sure everyone’s voice is included.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "If someone is nervous to try, I tend to…",
+      choices: [
+        { text: "Encourage them to jump in—action builds confidence.", style: "Director" },
+        { text: "Hype them up and make it feel less serious.", style: "Expresser" },
+        { text: "Offer tips so they feel prepared.", style: "Thinker" },
+        { text: "Reassure them and stand with them.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "When I’m stressed, my communication can become…",
+      choices: [
+        { text: "Blunt or impatient.", style: "Director" },
+        { text: "All over the place or distracted.", style: "Expresser" },
+        { text: "Overly critical or stuck in details.", style: "Thinker" },
+        { text: "Avoidant or overly worried about conflict.", style: "Harmonizer" },
+      ]
+    },
+    {
+      prompt: "In group conflict, I believe the best first move is…",
+      choices: [
+        { text: "Name the problem and decide what to do.", style: "Director" },
+        { text: "Re-frame it so people can move on.", style: "Expresser" },
+        { text: "Slow down and clarify what’s true.", style: "Thinker" },
+        { text: "Make sure everyone feels heard.", style: "Harmonizer" },
+      ]
+    }
+  ];
+
+  // Neighbor blending map (optional): each choice adds +1 to its neighbor.
+  // This helps give “secondary style” results.
+  const NEIGHBOR = {
+    Director: "Thinker",      // task + structure
+    Thinker: "Director",      // structure + task
+    Expresser: "Harmonizer",  // people + energy
+    Harmonizer: "Expresser"   // people + warmth
+  };
+
+  // Human-friendly interpretations (aligned to the style descriptions on Leading Resources)
+  // Director: goal/bottom line/quick decisions
+  // Expresser: idea/people/fun/risks
+  // Thinker: fact/process/precision
+  // Harmonizer: relationship/team/warm/loyal
+  const BLURBS = {
+    Director: {
+      strengths: ["Goal-oriented", "Decisive", "Moves groups forward"],
+      growth: ["Practice inviting input", "Warm up your tone when others are stressed"]
+    },
+    Expresser: {
+      strengths: ["Idea-rich", "High energy", "Motivates people"],
+      growth: ["Choose clear priorities", "Follow through with a plan"]
+    },
+    Thinker: {
+      strengths: ["Accurate", "Organized", "Strong problem-solving"],
+      growth: ["Avoid over-analyzing", "Keep the big picture in view"]
+    },
+    Harmonizer: {
+      strengths: ["Team builder", "Supportive", "Creates trust"],
+      growth: ["Don’t avoid necessary conflict", "Be clear about goals and decisions"]
+    }
+  };
+
+  const quizEl = document.getElementById("quiz");
+
+  function renderQuiz() {
+    quizEl.innerHTML = "";
+    QUESTIONS.forEach((q, qi) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      const title = document.createElement("div");
+      title.className = "q-title";
+      title.textContent = `${qi + 1}. ${q.prompt}`;
+      card.appendChild(title);
+
+      const choices = document.createElement("div");
+      choices.className = "choices";
+
+      q.choices.forEach((c, ci) => {
+        const id = `q${qi}_c${ci}`;
+        const label = document.createElement("label");
+        label.htmlFor = id;
+
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = `q${qi}`;
+        input.id = id;
+        input.value = c.style;
+
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(c.text));
+        choices.appendChild(label);
+      });
+
+      card.appendChild(choices);
+      quizEl.appendChild(card);
+    });
+  }
+
+  function getSelections() {
+    const selections = [];
+    for (let i = 0; i < QUESTIONS.length; i++) {
+      const picked = document.querySelector(`input[name="q${i}"]:checked`);
+      selections.push(picked ? picked.value : null);
+    }
+    return selections;
+  }
+
+  function scoreQuiz() {
+    const selections = getSelections();
+    const missing = selections.some(v => v === null);
+    const errorEl = document.getElementById("error");
+    if (missing) {
+      errorEl.style.display = "block";
+      return;
+    }
+    errorEl.style.display = "none";
+
+    const scores = { Director: 0, Expresser: 0, Thinker: 0, Harmonizer: 0 };
+
+    selections.forEach(style => {
+      scores[style] += 2;
+      const nb = NEIGHBOR[style];
+      if (nb) scores[nb] += 1;
+    });
+
+    // Determine top + second
+    const sorted = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+    const primary = sorted[0][0];
+    const secondary = sorted[1][0];
+
+    renderResults(scores, primary, secondary);
+  }
+
+  function renderResults(scores, primary, secondary) {
+    const resultEl = document.getElementById("result");
+    const topline = document.getElementById("topline");
+    const bars = document.getElementById("bars");
+    const interpretation = document.getElementById("interpretation");
+
+    resultEl.style.display = "block";
+
+    topline.innerHTML = `
+      <div><span class="pill"><b>Primary:</b> ${primary}</span>
+           <span class="pill"><b>Secondary:</b> ${secondary}</span></div>
+      <div class="muted" style="margin-top:6px;">Tip: your secondary style is often what you use when you’re trying to adapt.</div>
+    `;
+
+    const max = Math.max(...Object.values(scores));
+    bars.innerHTML = "";
+    STYLES.forEach(s => {
+      const pct = max ? Math.round((scores[s] / max) * 100) : 0;
+      const wrap = document.createElement("div");
+      wrap.className = "card";
+      wrap.style.margin = "0";
+      wrap.style.borderRadius = "12px";
+      wrap.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div><b>${s}</b></div>
+          <div class="muted">${scores[s]} pts</div>
+        </div>
+        <div class="barwrap" style="margin-top:10px;">
+          <div class="bar" style="width:${pct}%;"></div>
+        </div>
+      `;
+      // Keep default colors (no fixed palette). Browser will render default background; you can style later.
+      bars.appendChild(wrap);
+    });
+
+    const p = BLURBS[primary];
+    const s = BLURBS[secondary];
+
+    interpretation.innerHTML = `
+      <h3 style="margin:0 0 6px 0;">How to read this</h3>
+      <p class="muted" style="margin-top:0;">
+        Communication styles reflect common patterns: Directors emphasize goals and quick decisions,
+        Expressers emphasize ideas and people, Thinkers emphasize facts and precision, and Harmonizers emphasize relationships and team cohesion.
+      </p>
+
+      <h3 style="margin:12px 0 6px 0;">Primary: ${primary}</h3>
+      <div><b>Strengths:</b> ${p.strengths.join(", ")}</div>
+      <div style="margin-top:6px;"><b>Growth edges:</b> ${p.growth.join(", ")}</div>
+
+      <h3 style="margin:12px 0 6px 0;">Secondary: ${secondary}</h3>
+      <div><b>Strengths:</b> ${s.strengths.join(", ")}</div>
+      <div style="margin-top:6px;"><b>Growth edges:</b> ${s.growth.join(", ")}</div>
+    `;
+
+    resultEl.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function resetQuiz() {
+    document.querySelectorAll('input[type="radio"]').forEach(i => i.checked = false);
+    document.getElementById("result").style.display = "none";
+    document.getElementById("error").style.display = "none";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  document.getElementById("btnScore").addEventListener("click", scoreQuiz);
+  document.getElementById("btnReset").addEventListener("click", resetQuiz);
+
+  renderQuiz();
+</script>
+</body>
+</html>
